@@ -84,7 +84,7 @@ Puppet::Type.type(:pam).provide(:augeas, parent: Puppet::Type.type(:augeasprovid
     augopen do |aug|
       resources = []
       aug.match("$target/*[label()!='#comment']").each do |spath|
-        optional = aug.match("#{spath}/optional").empty?.to_s.to_sym
+        optional = (!aug.match("#{spath}/optional").empty?).to_s.to_sym
         type = aug.get("#{spath}/type")
         control = aug.get("#{spath}/control")
         mod = aug.get("#{spath}/module")
@@ -126,12 +126,12 @@ Puppet::Type.type(:pam).provide(:augeas, parent: Puppet::Type.type(:augeasprovid
   end
 
   define_aug_method(:optional) do |aug, _resource|
-    aug.match('$resource/optional').empty?.to_s.to_sym
+    (!aug.match('$resource/optional').empty?).to_s.to_sym
   end
 
   define_aug_method!(:optional=) do |aug, resource, _value|
     if resource[:optional] == :true
-      aug.clear('$resource/optional') if aug.match('$resource/optional').empty?
+      aug.insert('$resource/type', 'optional', true) if aug.match('$resource/optional').empty?
     else
       aug.rm('$resource/optional')
     end

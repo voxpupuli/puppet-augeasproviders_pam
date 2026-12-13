@@ -132,6 +132,87 @@ describe provider_class do
                                arguments: ['try_first_pass', 'retry=3', 'type='], })
     end
 
+    it 'reports the optional flag of instances' do
+      allow(provider_class).to receive(:target).and_return(target)
+      inst = provider_class.instances.map do |p|
+        {
+          module: p.get(:module),
+          optional: p.get(:optional),
+        }
+      end
+
+      expect(inst[0]).to eq({ module: 'pam_env.so', optional: :false })
+      expect(inst[15]).to eq({ module: 'pam_limits.so', optional: :false })
+      expect(inst[16]).to eq({ module: 'pam_systemd.so', optional: :true })
+    end
+
+    describe 'when managing the optional flag' do
+      it 'does not change a line that is already optional' do
+        apply!(Puppet::Type.type(:pam).new(
+                 title: 'Leave pam_systemd optional',
+                 service: 'system-auth',
+                 type: 'session',
+                 control: 'optional',
+                 module: 'pam_systemd.so',
+                 optional: true,
+                 target: target,
+                 provider: 'augeas',
+                 ensure: 'present',
+               ))
+
+        expect(File.read(target)).to match(%r{^-session\s+optional\s+pam_systemd\.so$})
+      end
+
+      it 'does not change a line that is already non-optional' do
+        apply!(Puppet::Type.type(:pam).new(
+                 title: 'Leave pam_limits non-optional',
+                 service: 'system-auth',
+                 type: 'session',
+                 control: 'required',
+                 module: 'pam_limits.so',
+                 optional: false,
+                 target: target,
+                 provider: 'augeas',
+                 ensure: 'present',
+               ))
+
+        expect(File.read(target)).to match(%r{^session\s+required\s+pam_limits\.so$})
+      end
+
+      it 'adds the optional flag to a non-optional line' do
+        apply!(Puppet::Type.type(:pam).new(
+                 title: 'Make pam_limits optional',
+                 service: 'system-auth',
+                 type: 'session',
+                 control: 'required',
+                 module: 'pam_limits.so',
+                 optional: true,
+                 target: target,
+                 provider: 'augeas',
+                 ensure: 'present',
+               ))
+
+        expect(File.read(target)).to match(%r{^-session\s+required\s+pam_limits\.so$})
+      end
+
+      it 'removes the optional flag from an optional line' do
+        apply!(Puppet::Type.type(:pam).new(
+                 title: 'Make pam_systemd non-optional',
+                 service: 'system-auth',
+                 type: 'session',
+                 control: 'optional',
+                 module: 'pam_systemd.so',
+                 optional: false,
+                 target: target,
+                 provider: 'augeas',
+                 ensure: 'present',
+               ))
+
+        expect(File.read(target)).to match(%r{^session\s+optional\s+pam_systemd\.so$})
+        expect(File.read(target)).not_to match(%r{^-session})
+      end
+    end
+
     describe 'when reodering settings' do
       it 'changes the order of an entry' do
         apply!(Puppet::Type.type(:pam).new(
