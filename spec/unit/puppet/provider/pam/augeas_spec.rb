@@ -232,6 +232,55 @@ describe provider_class do
           expect(aug.get('./1/module')).to eq('pam_unix.so')
         end
       end
+
+      {
+        'moves an entry before first' => ['pam_sss.so', 'sufficient', 'before first', %w[pam_sss.so pam_env.so pam_unix.so pam_succeed_if.so pam_deny.so]],
+        'moves an entry after last' => ['pam_unix.so', 'sufficient', 'after last', %w[pam_env.so pam_succeed_if.so pam_sss.so pam_deny.so pam_unix.so]],
+        'moves an entry after first' => ['pam_env.so', 'required', 'after first', %w[pam_unix.so pam_env.so pam_succeed_if.so pam_sss.so pam_deny.so]],
+        'moves an entry before last' => ['pam_deny.so', 'required', 'before last', %w[pam_env.so pam_unix.so pam_succeed_if.so pam_deny.so pam_sss.so]],
+      }.each do |desc, (mod, control, position, order)|
+        it desc do
+          apply!(Puppet::Type.type(:pam).new(
+                   title: "Position #{mod}",
+                   service: 'system-auth',
+                   type: 'auth',
+                   control: control,
+                   module: mod,
+                   target: target,
+                   provider: 'augeas',
+                   position: position,
+                   ensure: 'positioned',
+                 ))
+
+          aug_open(target, 'Pam.lns') do |aug|
+            expect(aug.match("*[type='auth']/module").map { |p| aug.get(p) }).to eq(order)
+          end
+        end
+      end
+
+      {
+        'pam_env.so' => ['required', 'before first'],
+        'pam_deny.so' => ['required', 'after last'],
+        'pam_unix.so' => ['sufficient', 'after first'],
+        'pam_sss.so' => ['sufficient', 'before last'],
+      }.each do |mod, (control, position)|
+        it "keeps #{mod} in place with #{position}" do
+          before = File.read(target)
+          apply!(Puppet::Type.type(:pam).new(
+                   title: "Position #{mod}",
+                   service: 'system-auth',
+                   type: 'auth',
+                   control: control,
+                   module: mod,
+                   target: target,
+                   provider: 'augeas',
+                   position: position,
+                   ensure: 'positioned',
+                 ))
+
+          expect(File.read(target)).to eq(before)
+        end
+      end
     end
 
     describe 'when creating settings' do
