@@ -294,21 +294,20 @@ describe 'pam' do
       shell("printf 'session required pam_env.so\\n' > /etc/pam.d/puppet-test-optional")
     end
 
-    # `optional` does not currently converge: its getter treats a missing type
-    # marker as true, while its setter adds the marker, so only creation is
-    # covered here.
-    it 'creates an entry with the optional type marker' do
-      apply_manifest_on(default, <<~PUPPET, catch_failures: true)
-        pam { 'Add optional pam_motd to puppet-test-optional session':
-          ensure    => present,
-          service   => 'puppet-test-optional',
-          type      => 'session',
-          control   => 'optional',
-          module    => 'pam_motd.so',
-          optional  => true,
-          position  => 'after last',
-        }
-      PUPPET
+    it_behaves_like 'an idempotent resource' do
+      let(:manifest) do
+        <<~PUPPET
+          pam { 'Add optional pam_motd to puppet-test-optional session':
+            ensure    => present,
+            service   => 'puppet-test-optional',
+            type      => 'session',
+            control   => 'optional',
+            module    => 'pam_motd.so',
+            optional  => true,
+            position  => 'after last',
+          }
+        PUPPET
+      end
     end
 
     describe file('/etc/pam.d/puppet-test-optional') do
