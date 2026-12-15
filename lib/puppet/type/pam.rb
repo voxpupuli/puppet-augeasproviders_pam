@@ -53,7 +53,8 @@ filename under /etc/pam.d"
   end
 
   newparam(:type) do
-    desc 'The PAM service type of the setting: account, auth, password, session.'
+    desc 'The PAM service type of the setting: account, auth, password, session.
+Can be omitted with `ensure => absent` to remove the module from all types.'
     newvalues(:account, :auth, :password, :session)
   end
 
@@ -119,5 +120,9 @@ Value is matched as follows:
 
   newparam(:target) do
     desc 'The file in which to store the settings, defaults to `/etc/pam.d/{service}`.'
+  end
+
+  validate do
+    raise ArgumentError, 'type is required unless ensure is absent' if self[:type].nil? && %i[present positioned].include?(self[:ensure])
   end
 end
