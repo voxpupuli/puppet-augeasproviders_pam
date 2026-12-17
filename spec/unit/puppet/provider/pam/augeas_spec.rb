@@ -371,6 +371,36 @@ describe provider_class do
           expect(aug.match('./*[type="password" and module="pam_pwquality.so"]').size).to eq(0)
         end
       end
+
+      it 'removes the module from all types when type is not set' do
+        apply!(Puppet::Type.type(:pam).new(
+                 title: 'Remove all pam_sss.so entries',
+                 service: 'system-auth',
+                 module: 'pam_sss.so',
+                 target: target,
+                 provider: 'augeas',
+                 ensure: 'absent',
+               ))
+
+        aug_open(target, 'Pam.lns') do |aug|
+          expect(aug.match('./*[module="pam_sss.so"]').size).to eq(0)
+          expect(aug.match('./*[module="pam_unix.so"]').size).to eq(4)
+        end
+      end
+    end
+
+    it 'requires type unless ensure is absent' do
+      expect do
+        Puppet::Type.type(:pam).new(
+          title: 'Add pam_sss.so without type',
+          service: 'system-auth',
+          control: 'required',
+          module: 'pam_sss.so',
+          target: target,
+          provider: 'augeas',
+          ensure: 'present',
+        )
+      end.to raise_error(Puppet::ResourceError, %r{type is required unless ensure is absent})
     end
   end
 

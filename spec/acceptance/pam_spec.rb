@@ -62,6 +62,28 @@ describe 'pam' do
     end
   end
 
+  context 'with ensure => absent and no type' do
+    before(:all) do
+      shell("printf 'auth sufficient pam_sss.so\\nauth required pam_deny.so\\naccount sufficient pam_sss.so\\nsession optional pam_sss.so\\n' > /etc/pam.d/puppet-test-absent-all")
+    end
+
+    it_behaves_like 'an idempotent resource' do
+      let(:manifest) do
+        <<~PUPPET
+          pam { 'Remove all pam_sss from puppet-test-absent-all':
+            ensure  => absent,
+            service => 'puppet-test-absent-all',
+            module  => 'pam_sss.so',
+          }
+        PUPPET
+      end
+    end
+
+    describe file('/etc/pam.d/puppet-test-absent-all') do
+      its(:content) { is_expected.to match(%r{\Aauth[ \t]+required[ \t]+pam_deny\.so\n\z}) }
+    end
+  end
+
   context 'when changing an existing entry in place' do
     before(:all) do
       shell("printf 'auth required pam_env.so\\nauth required pam_unix.so nullok\\nauth required pam_deny.so\\n' > /etc/pam.d/puppet-test-update")

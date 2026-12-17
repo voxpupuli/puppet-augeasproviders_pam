@@ -38,15 +38,13 @@ Puppet::Type.type(:pam).provide(:augeas, parent: Puppet::Type.type(:augeasprovid
   end
 
   resource_path do |resource|
-    service = resource[:service]
-    type = resource[:type]
-    mod = resource[:module]
-    control_cond = (resource[:control_is_param] == :true) ? "and control='#{resource[:control]}'" : ''
-    if target == '/etc/pam.conf'
-      "$target/*[service='#{service}' and type='#{type}' and module='#{mod}' #{control_cond}]"
-    else
-      "$target/*[type='#{type}' and module='#{mod}' #{control_cond}]"
-    end
+    conds = []
+    conds << "service='#{resource[:service]}'" if target == '/etc/pam.conf'
+    # Without a type, match the module in all types
+    conds << "type='#{resource[:type]}'" unless resource[:type].nil?
+    conds << "module='#{resource[:module]}'"
+    conds << "control='#{resource[:control]}'" if resource[:control_is_param] == :true
+    "$target/*[#{conds.join(' and ')}]"
   end
 
   def self.position_path(position, type)
