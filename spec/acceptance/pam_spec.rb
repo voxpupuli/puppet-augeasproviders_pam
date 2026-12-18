@@ -285,6 +285,32 @@ describe 'pam' do
     end
   end
 
+  context 'with ensure => positioned and before first' do
+    before(:all) do
+      shell("printf 'auth required pam_env.so\\nauth sufficient pam_unix.so nullok\\nauth required pam_deny.so\\n' > /etc/pam.d/puppet-test-positioned-first")
+    end
+
+    it_behaves_like 'an idempotent resource' do
+      let(:manifest) do
+        <<~PUPPET
+          pam { 'Move pam_unix to the start of puppet-test-positioned-first auth':
+            ensure    => positioned,
+            service   => 'puppet-test-positioned-first',
+            type      => 'auth',
+            control   => 'sufficient',
+            module    => 'pam_unix.so',
+            arguments => ['nullok'],
+            position  => 'before first',
+          }
+        PUPPET
+      end
+    end
+
+    describe file('/etc/pam.d/puppet-test-positioned-first') do
+      its(:content) { is_expected.to match(%r{\Aauth[ \t]+sufficient[ \t]+pam_unix\.so[ \t]+nullok\nauth[ \t]+required[ \t]+pam_env\.so\nauth[ \t]+required[ \t]+pam_deny\.so\n\z}) }
+    end
+  end
+
   context 'with @include lines' do
     before(:all) do
       shell("printf '@include common-auth\\nauth required pam_env.so\\n@include common-account\\nauth required pam_deny.so\\n' > /etc/pam.d/puppet-test-include")

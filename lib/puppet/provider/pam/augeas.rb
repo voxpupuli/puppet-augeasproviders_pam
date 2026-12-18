@@ -65,16 +65,19 @@ Puppet::Type.type(:pam).provide(:augeas, parent: Puppet::Type.type(:augeasprovid
   def in_position?
     return if resource[:position].nil?
 
-    path, before = self.class.position_path(resource[:position], resource[:type])
-
-    mpath = if before == 'before'
-              "#{resource_path}[following-sibling::#{path}]"
-            else
-              "#{resource_path}[preceding-sibling::#{path}]"
-            end
+    path, placement = self.class.position_path(resource[:position], resource[:type])
 
     augopen do |aug|
-      !aug.match(mpath).empty?
+      entry = aug.match('$resource').first
+      next false if entry.nil?
+
+      label = path_label(aug, entry)
+      anchor = aug.match("$target/#{path.sub(%r{\A\*}, "*[label()!='#{label}']")}").first
+      next false if anchor.nil?
+
+      entries = aug.match('$target/*')
+      cmp = entries.index(entry) <=> entries.index(anchor)
+      (placement == 'before') ? cmp.negative? : cmp.positive?
     end
   end
 
