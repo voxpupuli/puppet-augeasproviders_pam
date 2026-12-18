@@ -74,8 +74,12 @@ Can be omitted with `ensure => absent` to remove the module from all types.'
   end
 
   newproperty(:arguments, array_matching: :all) do
-    desc 'Arguments to assign for the module.'
+    desc 'Arguments to assign for the module. Arguments containing spaces must be enclosed in square brackets.'
     defaultto { [] }
+
+    validate do |value|
+      raise ArgumentError, "Invalid argument '#{value}', use one array element per argument and enclose spaces in square brackets" unless value.to_s.match?(%r{\A(\[[^\]#\n]+\]|[^\[#\n \t\\][^#\n \t\\]*)\z})
+    end
   end
 
   newproperty(:control) do
